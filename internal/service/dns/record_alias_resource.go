@@ -15,6 +15,7 @@ import (
 	"github.com/infobloxopen/infoblox-nios-go-client/dns"
 
 	"github.com/infobloxopen/terraform-provider-nios/internal/config"
+	"github.com/infobloxopen/terraform-provider-nios/internal/flex"
 	"github.com/infobloxopen/terraform-provider-nios/internal/retry"
 	"github.com/infobloxopen/terraform-provider-nios/internal/utils"
 )
@@ -413,7 +414,9 @@ func (r *RecordAliasResource) Update(ctx context.Context, req resource.UpdateReq
 		return
 	}
 
+	plannedTtl := data.Ttl
 	data.Flatten(ctx, &res, &resp.Diagnostics)
+	data.Ttl = flex.PreservePlannedNullTtl(plannedTtl, data.Ttl, data.UseTtl)
 
 	// Save the Identity of the Resource
 	resp.Diagnostics.Append(resp.Identity.SetAttribute(ctx, path.Root("ref"), &data.Ref)...)
