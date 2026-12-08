@@ -98,6 +98,16 @@ func FlattenInt64PointerNull(i *int64) types.Int64 {
 	return FlattenInt64(*i)
 }
 
+// PreservePlannedNullTtl keeps ttl null after an update when it was planned as null and
+// use_ttl is false. NIOS returns the inherited ttl in update responses but not on read,
+// so storing it would not match the plan, e.g. on the update forced after an import.
+func PreservePlannedNullTtl(planned, flattened types.Int64, useTtl types.Bool) types.Int64 {
+	if planned.IsNull() && !useTtl.ValueBool() {
+		return types.Int64Null()
+	}
+	return flattened
+}
+
 func FlattenFloat32(f float32) types.Float32 {
 	if f == 0 {
 		return types.Float32Null()

@@ -420,6 +420,46 @@ func TestAccRecordCnameResource_UseTtl(t *testing.T) {
 	})
 }
 
+func TestAccRecordCnameResource_ImportInheritedTtl(t *testing.T) {
+	var resourceName = "nios_dns_record_cname.test"
+	var v dns.RecordCname
+	canonical := acctest.RandomNameWithPrefix("test-cname") + ".example.com"
+	name := acctest.RandomNameWithPrefix("test-cname") + ".example.com"
+
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:                 func() { acctest.PreCheck(t) },
+		ProtoV6ProviderFactories: acctest.ProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			// Create a record that inherits the zone TTL
+			{
+				Config: testAccRecordCnameBasicConfig(canonical, name, "default"),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckRecordCnameExists(context.Background(), resourceName, &v),
+					resource.TestCheckResourceAttr(resourceName, "use_ttl", "false"),
+					resource.TestCheckNoResourceAttr(resourceName, "ttl"),
+				),
+			},
+			// Import and persist the imported state
+			{
+				ResourceName:       resourceName,
+				ImportState:        true,
+				ImportStateIdFunc:  testAccRecordCnameImportStateIdFunc(resourceName),
+				ImportStatePersist: true,
+			},
+			// Apply after import, which forces an update to associate the internal ID
+			{
+				Config: testAccRecordCnameBasicConfig(canonical, name, "default"),
+				Check: resource.ComposeTestCheckFunc(
+					testAccCheckRecordCnameExists(context.Background(), resourceName, &v),
+					resource.TestCheckResourceAttr(resourceName, "use_ttl", "false"),
+					resource.TestCheckNoResourceAttr(resourceName, "ttl"),
+				),
+			},
+			// Delete testing automatically occurs in TestCase
+		},
+	})
+}
+
 func TestAccRecordCnameResource_View(t *testing.T) {
 	var resourceName = "nios_dns_record_cname.test_view"
 	var v dns.RecordCname
@@ -500,6 +540,19 @@ func testAccCheckRecordCnameDisappears(ctx context.Context, v *dns.RecordCname) 
 			return err
 		}
 		return nil
+	}
+}
+
+func testAccRecordCnameImportStateIdFunc(resourceName string) resource.ImportStateIdFunc {
+	return func(s *terraform.State) (string, error) {
+		rs, ok := s.RootModule().Resources[resourceName]
+		if !ok {
+			return "", fmt.Errorf("not found: %s", resourceName)
+		}
+		if rs.Primary.Attributes["ref"] == "" {
+			return "", fmt.Errorf("ref is not set")
+		}
+		return rs.Primary.Attributes["ref"], nil
 	}
 }
 
